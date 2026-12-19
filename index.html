@@ -696,15 +696,14 @@ const firebaseConfig = {
       ];
     }
 
-    // Simpan / Muat State dari LocalStorage atau Firestore
     function loadInitialData(callback) {
       if (db) {
         db.collection("appConfig").doc("main").onSnapshot(doc => {
           if (doc.exists) {
             const d = doc.data();
-            if (d.admin) state.admin = d.admin;
-            if (d.guru) state.guru = d.guru;
-            if (d.siswa) state.siswa = d.siswa;
+            if (d.admin) state.admin = { ...d.admin, role: "ADMIN" };
+            if (d.guru) state.guru = d.guru.map(g => ({ ...g, role: "GURU" }));
+            if (d.siswa) state.siswa = d.siswa.map(s => ({ ...s, role: "SISWA" }));
             if (d.judulTugas) state.judulTugas = d.judulTugas;
           } else {
             saveConfigToCloud();
@@ -727,7 +726,12 @@ const firebaseConfig = {
       } else {
         const saved = localStorage.getItem("mekatonika_mapansa_state_v2");
         if (saved) {
-          try { state = JSON.parse(saved); } catch (e) {}
+          try {
+            state = JSON.parse(saved);
+            if (state.admin) state.admin.role = "ADMIN";
+            if (Array.isArray(state.guru)) state.guru.forEach(g => { g.role = "GURU"; });
+            if (Array.isArray(state.siswa)) state.siswa.forEach(s => { s.role = "SISWA"; });
+          } catch (e) {}
         }
         seedMateriIfEmpty();
         saveToLocal();
@@ -1085,7 +1089,7 @@ const firebaseConfig = {
       triggerDownload(blob, `backup_mekatonika_mapansa_${stamp}.json`);
     }
 
-    function handleRestoreFile(event) {
+   function handleRestoreFile(event) {
       const file = event.target.files[0];
       if (!file) return;
       if (!confirm("Restore akan mengganti seluruh data saat ini dengan data dari file backup. Lanjutkan?")) {
@@ -1099,12 +1103,35 @@ const firebaseConfig = {
           if (!parsed.admin || !Array.isArray(parsed.siswa)) {
             return alert("File backup tidak valid!");
           }
-          state.admin = parsed.admin;
-          state.guru = parsed.guru || [];
-          state.siswa = parsed.siswa || [];
+          state.admin = {
+            id: parsed.admin.id || "ADM1",
+            nama: parsed.admin.nama || "Administrator",
+            role: "ADMIN",
+            username: parsed.admin.username || "admin",
+            passwordCode: parsed.admin.passwordCode || "123456"
+          };
+          state.guru = (parsed.guru || []).map((g, i) => ({
+            id: g.id || ("G_" + i),
+            nama: g.nama || ("Guru" + (i + 1)),
+            role: "GURU",
+            username: g.username || ("guru" + (i + 1)),
+            passwordCode: g.passwordCode || "123456"
+          }));
+          state.siswa = (parsed.siswa || []).map((s, i) => ({
+            id: s.id || ("S_" + i),
+            nama: s.nama || "",
+            role: "SISWA",
+            nis: s.nis || "",
+            nisn: s.nisn || "",
+            kelas: s.kelas || ""
+          }));
           state.judulTugas = parsed.judulTugas || [];
           state.materi = parsed.materi || [];
           state.tugas = parsed.tugas || [];
+
+          if (currentUser && currentUser.role === "ADMIN") {
+            currentUser = state.admin;
+          }
 
           if (db) {
             saveConfigToCloud();
@@ -1122,7 +1149,6 @@ const firebaseConfig = {
       reader.readAsText(file);
       event.target.value = "";
     }
-
     // =========================================================================
     // 5. MENU MATERI & PDF VIEWER + ZOOM
     // =========================================================================
