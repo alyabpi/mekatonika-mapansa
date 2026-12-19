@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>mekatonika-mapansa</title>
+
+  <!-- Dukungan Ikon & Aplikasi Layar Penuh di iPhone (Safari PWA) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="mekatonika-mapansa" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="icon" type="image/png" href="logo.png" />
+
+  <!-- Library: PDF.js (Viewer PDF), SheetJS (Baca Excel), jsPDF (Export PDF), Tesseract.js (Foto Scan Link) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- Firebase Compat SDK (Sinkronisasi Online iPhone + Android + Laptop) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --primary: #1565c0;
+      --danger: #d32f2f;
+      --success: #2e7d32;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #212121;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .hidden { display: none !important; }
+
+    /* Background Gedung Mapansa */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background-image: url('bg_gedung_mapansa.jpg');
+      background-size: cover;
+      background-position: center;
+      z-index: -2;
+    }
+    .bg-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.72);
+      z-index: -1;
+    }
+    .bg-overlay-inner {
+      background: rgba(255, 255, 255, 0.88);
+    }
+
+    /* Halaman Depan / Login */
+    .login-wrapper {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+    .login-container { width: 100%; max-width: 420px; text-align: center; }
+    .login-logo { width: 105px; height: 105px; object-fit: contain; margin-bottom: 8px; }
+    .login-title { margin: 0; font-size: 24px; font-weight: 800; color: var(--primary); }
+    .login-subtitle { margin: 4px 0 28px; font-size: 14px; color: #444; }
+
+    .role-grid { display: flex; gap: 14px; margin-bottom: 16px; }
+    .btn-role-big {
+      flex: 1;
+      height: 100px;
+      border-radius: 16px;
+      border: none;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    }
+    .btn-guru { background: var(--primary); color: #fff; }
+    .btn-siswa { background: #fff; color: var(--primary); }
+    .btn-admin-front {
+      width: 100%;
+      height: 50px;
+      border-radius: 25px;
+      border: none;
+      background: rgba(255,255,255,0.96);
+      color: var(--primary);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+    }
+
+    /* Topbar & Layout Dalam */
+    #appView { padding-bottom: 76px; }
+    .topbar {
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    .topbar h1 { margin: 0; font-size: 17px; }
+    .topbar small { font-size: 12px; opacity: 0.9; display: block; }
+    .btn-logout {
+      background: rgba(255,255,255,0.2);
+      color: #fff; border: none; padding: 7px 12px;
+      border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+
+    .container { max-width: 920px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .section-title { margin: 0 0 10px; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+    /* Form Controls */
+    label { display: block; font-size: 12px; font-weight: 700; margin: 10px 0 4px; color: #333; }
+    input[type="text"], input[type="password"], input[type="url"], select {
+      width: 100%; padding: 10px 12px; border: 1px solid #bdbdbd;
+      border-radius: 8px; font-size: 14px; background: #fff;
+    }
+    input[type="file"] { font-size: 13px; width: 100%; }
+    .input-error {
+      background: #ffcdd2 !important;
+      border-color: var(--danger) !important;
+    }
+    .input-pass-wrap { position: relative; display: flex; align-items: center; }
+    .input-pass-wrap input { padding-right: 42px; }
+    .btn-eye {
+      position: absolute; right: 8px; background: none; border: none;
+      font-size: 18px; cursor: pointer; padding: 4px;
+    }
+
+    .btn {
+      padding: 10px 14px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
+    .btn-outline-danger { background: #fff; color: var(--danger); border: 1px solid var(--danger); }
+    .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+    .btn-row .btn { flex: 1; }
+
+    /* Materi Grid & Admin Table */
+    .materi-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px;
+    }
+    .materi-card {
+      border: 1px solid #e0e0e0; border-radius: 10px; padding: 16px 10px;
+      text-align: center; cursor: pointer; background: #fff;
+    }
+    .pdf-icon { font-size: 44px; line-height: 1; margin-bottom: 8px; }
+
+    /* Tabel Bergaris Umum (Header Rata Tengah, Isi Rata Kiri) */
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table.bordered-table {
+      width: 100%; border-collapse: collapse; background: #fff;
+    }
+    table.bordered-table th, table.bordered-table td {
+      border: 1px solid #000; padding: 8px; font-size: 13px;
+    }
+    table.bordered-table th {
+      background: #bbdefb; text-align: center; font-weight: 700; color: #000;
+    }
+    table.bordered-table td {
+      text-align: left; vertical-align: middle;
+    }
+    .cell-dup-red {
+      background: #d32f2f !important;
+      color: #ffffff !important;
+      font-weight: 600;
+    }
+    .status-sudah { color: var(--success); font-weight: 700; }
+    .status-belum { color: var(--danger); }
+
+    /* Aksi Dropdown */
+    .aksi-cell { text-align: center !important; position: relative; white-space: nowrap; }
+    .btn-aksi-sm {
+      padding: 4px 8px; font-size: 12px; border-radius: 6px; border: 1px solid #ccc;
+      background: #fff; cursor: pointer; margin: 1px;
+    }
+
+    /* List Card Siswa Admin */
+    .siswa-row-card {
+      background: #f5f7fa; border: 1px solid #e0e0e0; border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #fff; border-top: 1px solid #ddd; display: flex; z-index: 100;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-item {
+      flex: 1; padding: 8px 4px; text-align: center; font-size: 11px;
+      color: #666; cursor: pointer; border: none; background: none;
+    }
+    .nav-item.active { color: var(--primary); font-weight: 700; border-top: 3px solid var(--primary); }
+    .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+
+    /* Modal Popup */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      z-index: 300; display: flex; justify-content: center; align-items: center; padding: 16px;
+    }
+    .modal-dialog {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 400px;
+      padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto;
+    }
+    .modal-dialog h3 { margin: 0 0 12px; font-size: 18px; }
+
+    /* PDF Viewer Modal + Zoom */
+    .pdf-modal {
+      position: fixed; inset: 0; background: #424242; z-index: 400;
+      display: flex; flex-direction: column;
+    }
+    .pdf-topbar {
+      background: #212121; color: #fff; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .pdf-body {
+      flex: 1; overflow: auto; padding: 12px; text-align: center;
+      -webkit-overflow-scrolling: touch;
+    }
+    .pdf-canvas-wrap { display: inline-block; text-align: center; padding-bottom: 70px; }
+    .pdf-page-box {
+      background: #fff; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      display: inline-block; width: 100%;
+    }
+    .pdf-page-box canvas { width: 100%; height: auto; display: block; }
+    .pdf-zoom-bar {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: rgba(0,0,0,0.82); color: #fff; border-radius: 28px;
+      padding: 6px 14px; display: flex; align-items: center; gap: 12px; z-index: 410;
+    }
+    .pdf-zoom-btn {
+      background: none; border: none; color: #fff; font-size: 20px;
+      font-weight: 700; cursor: pointer; padding: 4px 10px;
+    }
+
+    .badge-sync {
+      font-size: 11px; padding: 4px 10px; border-radius: 12px;
+      background: #e8f5e9; color: var(--success); display: inline-block; margin-bottom: 10px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-layer"></div>
+  <div id="bgOverlay" class="bg-overlay"></div>
+
+  <!-- =====================================================================
+       1. HALAMAN DEPAN (GURU, SISWA, MENU ADMIN)
+       ===================================================================== -->
+  <div id="loginView" class="login-wrapper">
+    <div class="login-container">
+      <img src="logo.png" alt="Logo mekatonika-mapansa" class="login-logo" onerror="this.style.display='none'" />
+      <h1 class="login-title">mekatonika-mapansa</h1>
+      <p class="login-subtitle">Mekatronika - MAN 1 Pandeglang</p>
+
+      <div class="role-grid">
+        <button class="btn-role-big btn-guru" onclick="openLoginDialog('GURU')">
+          <span style="font-size:28px;">👤</span>
+          <span>GURU</span>
+        </button>
+        <button class="btn-role-big btn-siswa" onclick="openLoginDialog('SISWA')">
+          <span style="font-size:28px;">🎓</span>
+          <span>SISWA</span>
+        </button>
+      </div>
+
+      <button class="btn-admin-front" onclick="openLoginDialog('ADMIN')">
+        MENU ADMIN
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       2. APLIKASI UTAMA (SETELAH LOGIN)
+       ===================================================================== -->
+  <div id="appView" class="hidden">
+    <header class="topbar">
+      <div>
+        <h1>mekatonika-mapansa</h1>
+        <small id="userGreeting">-</small>
+      </div>
+      <button class="btn-logout" onclick="handleLogout()">Keluar</button>
+    </header>
+
+    <div class="container">
+      <span id="syncStatus" class="badge-sync">Mode Penyimpanan Lokal Browser</span>
+
+      <!-- MENU ADMIN -->
+      <section id="tabAdmin" class="hidden">
+        <div class="section-title">
+          <img src="logo.png" alt="Logo" style="width:32px; height:32px; object-fit:contain;" onerror="this.style.display='none'" />
+          <span>Menu Admin</span>
+        </div>
+
+        <!-- 1. Ubah User & Password Admin -->
+        <div class="card">
+          <b>Ubah User &amp; Password Admin</b>
+          <label>User Admin</label>
+          <input type="text" id="admEditUser" />
+          <label>Password Admin</label>
+          <input type="text" id="admEditPass" />
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="saveAdminAccount()">Simpan Admin</button>
+          </div>
+        </div>
+
+        <!-- 2. Ubah User & Password Guru -->
+        <div class="card">
+          <b>Ubah User &amp; Password Guru</b>
+          <label>Pilih Guru</label>
+          <select id="admSelectGuru" onchange="onSelectGuruChange()"></select>
+          <label>User Guru</label>
+          <input type="text" id="admGuruUser" />
+          <label>Password Guru</label>
+          <input type="text" id="admGuruPass" />
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="saveGuruAccount()">Simpan Guru</button>
+          </div>
+        </div>
+
+        <!-- 3. Daftar Judul Tugas -->
+        <div class="card">
+          <b>Daftar Judul Tugas (Dropdown Menu Tugas)</b>
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <input type="text" id="admNewJudul" placeholder="Judul tugas baru..." />
+            <button class="btn btn-primary" onclick="addJudulTugas()">+</button>
+          </div>
+          <div id="admJudulList" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- 4. Backup & Restore -->
+        <div class="card">
+          <b>Backup &amp; Restore Data</b>
+          <p style="font-size:12px; color:#555; margin:6px 0 10px;">
+            Simpan atau pulihkan seluruh data (Admin, Guru, Siswa, Materi PDF, Judul &amp; Rekap Tugas) dalam 1 file backup (.json).
+          </p>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn btn-primary" onclick="backupAllData()">Backup</button>
+            <input type="file" id="restoreFileInput" accept=".json,application/json" class="hidden" onchange="handleRestoreFile(event)" />
+            <button class="btn btn-outline" onclick="document.getElementById('restoreFileInput').click()">Restore</button>
+          </div>
+        </div>
+
+        <!-- 5. Data Siswa -->
+        <div class="card">
+          <b>Data Siswa</b>
+          <p style="font-size:12px; color:var(--primary); margin:4px 0;">
+            Format Excel/CSV: NIS;NISN;NAMA SISWA;KELAS
+          </p>
+          <p id="admTotalSiswa" style="font-size:12px; margin:0 0 10px;">Total Siswa: 0</p>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn btn-primary" onclick="openUploadSiswaModal()">Upload</button>
+            <button class="btn btn-outline" onclick="openSiswaFormModal(null)">Tambah</button>
+          </div>
+        </div>
+
+        <div id="admSiswaList"></div>
+      </section>
+
+      <!-- MENU MATERI -->
+      <section id="tabMateri" class="hidden">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h3 style="margin:0;">Menu Materi (PDF)</h3>
+            <div id="materiUploadWrap" class="hidden">
+              <input type="file" id="uploadMateriInput" accept="application/pdf" class="hidden" onchange="handleUploadMateri(event)" />
+              <button class="btn btn-primary" onclick="document.getElementById('uploadMateriInput').click()">Upload</button>
+            </div>
+          </div>
+          <p id="materiHint" style="font-size:12px; color:#555; margin:6px 0 12px;"></p>
+
+          <!-- Tampilan Tabel (Mode Admin) -->
+          <div id="materiAdminTableWrap" class="table-wrap hidden">
+            <table class="bordered-table" id="materiAdminTable"></table>
+          </div>
+
+          <!-- Tampilan Grid Ikon PDF (Mode Guru & Siswa) -->
+          <div id="materiGridWrap" class="materi-grid hidden"></div>
+        </div>
+      </section>
+
+      <!-- MENU TUGAS -->
+      <section id="tabTugas" class="hidden">
+        <div class="card">
+          <h3 id="tugasFormTitle" style="margin-top:0;">Menu Tugas</h3>
+
+          <label>Kelas</label>
+          <select id="tugasKelas" onchange="updateTugasSiswaDropdown()"></select>
+
+          <label>Siswa</label>
+          <select id="tugasSiswa"></select>
+
+          <label>Tugas (Daftar Judul Tugas)</label>
+          <select id="tugasJudul"></select>
+
+          <label>Link (URL Tugas / Drive)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="url" id="tugasLink" placeholder="Ketik atau foto link..." oninput="checkInputLinkDuplicate()" />
+            <input type="file" id="scanLinkInput" accept="image/*" capture="environment" class="hidden" onchange="handleScanLinkPhoto(event)" />
+            <button class="btn btn-outline" style="padding:10px 12px;" title="Foto Link" onclick="document.getElementById('scanLinkInput').click()">📷</button>
+          </div>
+          <small id="tugasLinkDupWarn" class="hidden" style="color:var(--danger); font-weight:700; display:block; margin-top:4px;">
+            Peringatan: Link ini sama persis dengan tugas yang sudah dikirim sebelumnya!
+          </small>
+          <small id="scanLinkStatus" class="hidden" style="color:var(--primary); display:block; margin-top:4px;">
+            Membaca teks link dari foto...
+          </small>
+
+          <label>Lampiran</label>
+          <input type="file" id="tugasLampiran" />
+
+          <div class="btn-row">
+            <button id="btnKirimTugas" class="btn btn-primary" onclick="submitTugas()">Kirim</button>
+            <button id="btnBatalEditTugas" class="btn btn-outline hidden" onclick="resetTugasForm()">Batal</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin-top:0;">Daftar Tugas Terkirim</h4>
+          <div class="table-wrap">
+            <table class="bordered-table" id="tugasTerkirimTable"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- MENU REKAP TUGAS -->
+      <section id="tabRekap" class="hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Rekap Tugas (Matriks Per Kelas)</h3>
+          <label>Pilih Kelas</label>
+          <select id="rekapKelas" onchange="renderRekapTable()"></select>
+
+          <div id="rekapExportRow" class="btn-row hidden">
+            <button class="btn btn-success" onclick="exportRekapXls()">Export XLS</button>
+            <button class="btn btn-danger" onclick="exportRekapPdf()">Export PDF</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="bordered-table" id="rekapTable"></table>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Navigasi Bawah -->
+    <nav class="bottom-nav">
+      <button id="navAdmin" class="nav-item hidden" onclick="switchTab('admin', this)">
+        <span class="nav-icon">⚙️</span>Admin
+      </button>
+      <button id="navMateri" class="nav-item active" onclick="switchTab('materi', this)">
+        <span class="nav-icon">📚</span>Materi
+      </button>
+      <button id="navTugas" class="nav-item" onclick="switchTab('tugas', this)">
+        <span class="nav-icon">📝</span>Tugas
+      </button>
+      <button id="navRekap" class="nav-item" onclick="switchTab('rekap', this)">
+        <span class="nav-icon">📊</span>Rekap
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL LOGIN MELAYANG -->
+  <div id="loginModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <h3 id="loginModalTitle">Login</h3>
+      <div id="loginUserWrap">
+        <label>User</label>
+        <input type="text" id="loginUserInput" placeholder="Masukkan user..." />
+      </div>
+      <label id="loginPassLabel">Password</label>
+      <div class="input-pass-wrap">
+        <input type="text" id="loginPassInput" placeholder="Masukkan password..." />
+        <button type="button" class="btn-eye" id="btnToggleLoginEye" onclick="toggleLoginPassEye()">👁️</button>
+      </div>
+      <div id="loginModalErr" style="color:var(--danger); font-size:12px; margin-top:8px;"></div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeLoginDialog()">Batal</button>
+        <button class="btn btn-primary" onclick="handleLoginSubmit()">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL UPLOAD / TEMPLATE DATA SISWA -->
+  <div id="uploadSiswaModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <h3>Upload Data Siswa</h3>
+      <p style="font-size:13px; color:#555;">Gunakan format kolom:<br><b>NIS;NISN;NAMA SISWA;KELAS</b></p>
+      <button class="btn btn-outline" style="width:100%; margin-bottom:10px;" onclick="downloadSiswaTemplate()">
+        Download Template
+      </button>
+      <input type="file" id="uploadSiswaFile" accept=".csv,.xls,.xlsx" class="hidden" onchange="handleUploadSiswaFile(event)" />
+      <button class="btn btn-primary" style="width:100%;" onclick="document.getElementById('uploadSiswaFile').click()">
+        Pilih File Excel / CSV
+      </button>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeModal('uploadSiswaModal')">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT SISWA MANUAL -->
+  <div id="siswaFormModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <h3 id="siswaFormModalTitle">Tambah Siswa</h3>
+      <label>NIS</label>
+      <input type="text" id="sfNis" />
+      <label>NISN (Untuk Login Siswa)</label>
+      <input type="text" id="sfNisn" inputmode="numeric" />
+      <label>Nama Siswa</label>
+      <input type="text" id="sfNama" />
+      <label>Kelas</label>
+      <input type="text" id="sfKelas" placeholder="Contoh: X Mekatronika 1" />
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeModal('siswaFormModal')">Batal</button>
+        <button class="btn btn-primary" onclick="saveSiswaForm()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDIT MATERI PDF (ADMIN) -->
+  <div id="editMateriModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <h3>Edit Materi PDF</h3>
+      <label>Judul Materi</label>
+      <input type="text" id="emJudul" />
+      <label>Ganti File PDF (Opsional)</label>
+      <input type="file" id="emFile" accept="application/pdf" />
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeModal('editMateriModal')">Batal</button>
+        <button class="btn btn-primary" onclick="saveEditMateri()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PILIH LINK HASIL FOTO OCR -->
+  <div id="ocrLinksModal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <h3>Pilih Link Terdeteksi</h3>
+      <div id="ocrLinksList"></div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeModal('ocrLinksModal')">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PDF VIEWER + ZOOM -->
+  <div id="pdfViewerModal" class="pdf-modal hidden">
+    <div class="pdf-topbar">
+      <span id="pdfViewerTitle" style="font-weight:700; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Materi PDF</span>
+      <button class="btn btn-danger" style="padding:6px 12px;" onclick="closePdfViewer()">Tutup</button>
+    </div>
+    <div id="pdfViewerBody" class="pdf-body" ondblclick="toggleDoubleTapZoom()">
+      <div id="pdfCanvasWrap" class="pdf-canvas-wrap"></div>
+    </div>
+    <div class="pdf-zoom-bar">
+      <button class="pdf-zoom-btn" onclick="changePdfZoom(-0.5)">−</button>
+      <span id="pdfZoomLabel" style="font-size:13px; font-weight:700; cursor:pointer;" onclick="resetPdfZoom()">100%</span>
+      <button class="pdf-zoom-btn" onclick="changePdfZoom(0.5)">+</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI FIREBASE (Opsional: Isi dari Firebase Console agar Online)
+    // =========================================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyAnrZ_boEj8NoO86eM-I-lnlheh-AINiAY",
+  authDomain: "elearningmekatronika.firebaseapp.com",
+  projectId: "elearningmekatronika",
+  storageBucket: "elearningmekatronika.firebasestorage.app",
+  messagingSenderId: "383552718200",
+  appId: "1:383552718200:web:c59e0e6ad1a96aa4f7348d",
+  measurementId: "G-26EQN5HCLP"
+};
+
+    let db = null;
+    const useFirebase = firebaseConfig.apiKey !== "ISI_API_KEY_ANDA" && typeof firebase !== "undefined";
+    if (useFirebase) {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.firestore();
+      document.getElementById("syncStatus").textContent = "Terhubung Online (Firebase Firestore)";
+    }
+
+    // =========================================================================
+    // 2. STATE DATA UTAMA
+    // =========================================================================
+    let state = {
+      admin: { id: "ADM1", nama: "Administrator", role: "ADMIN", username: "admin", passwordCode: "123456" },
+      guru: [
+        { id: "G1", nama: "Guru1", role: "GURU", username: "guru1", passwordCode: "198501012010011001" },
+        { id: "G2", nama: "Guru2", role: "GURU", username: "guru2", passwordCode: "199002022015022002" }
+      ],
+      siswa: [
+        { id: "S1", nama: "Ahmad Fauzi", role: "SISWA", nis: "24001", nisn: "0071234561", kelas: "X Mekatronika 1" },
+        { id: "S2", nama: "Dina Lestari", role: "SISWA", nis: "24002", nisn: "0071234562", kelas: "X Mekatronika 1" },
+        { id: "S3", nama: "Rizky Pratama", role: "SISWA", nis: "24003", nisn: "0071234563", kelas: "X Mekatronika 1" },
+        { id: "S4", nama: "Nadia Putri", role: "SISWA", nis: "23001", nisn: "0061234564", kelas: "XI Mekatronika 1" },
+        { id: "S5", nama: "Bagas Saputra", role: "SISWA", nis: "23002", nisn: "0061234565", kelas: "XI Mekatronika 1" },
+        { id: "S6", nama: "Citra Dewi", role: "SISWA", nis: "22001", nisn: "0051234566", kelas: "XII Mekatronika 1" }
+      ],
+      judulTugas: ["Rangkaian Pneumatik", "Sensor Proximity", "Pemrograman PLC Dasar"],
+      materi: [],
+      tugas: [
+        { id: "T1", kelas: "X Mekatronika 1", namaSiswa: "Ahmad Fauzi", namaTugas: "Rangkaian Pneumatik", link: "https://drive.google.com/contoh1", lampiranNama: "pneumatik_ahmad.pdf" },
+        { id: "T2", kelas: "X Mekatronika 1", namaSiswa: "Dina Lestari", namaTugas: "Rangkaian Pneumatik", link: "https://drive.google.com/contoh2", lampiranNama: "pneumatik_dina.pdf" }
+      ]
+    };
+
+    let currentUser = null;
+    let activeLoginRole = "GURU";
+    let loginPassVisible = true;
+    let editingSiswaId = null;
+    let editingMateriId = null;
+    let editingTugasId = null;
+    let pdfZoom = 1.0;
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function generateSamplePdfBase64(judul, baris) {
+      const safe = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+      let stream = `BT /F1 16 Tf 50 780 Td (${safe(judul)}) Tj 0 -30 Td /F1 12 Tf `;
+      baris.forEach(t => { stream += `(${safe(t)}) Tj 0 -22 Td `; });
+      stream += "ET";
+      const objs = [
+        "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n",
+        `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream\nendobj\n`,
+        "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
+      ];
+      let pdf = "%PDF-1.4\n";
+      const offsets = [];
+      objs.forEach(o => { offsets.push(pdf.length); pdf += o; });
+      const xrefPos = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      offsets.forEach(off => { pdf += String(off).padStart(10, "0") + " 00000 n \n"; });
+      pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+      return btoa(pdf);
+    }
+
+    function seedMateriIfEmpty() {
+      if (state.materi.length > 0) return;
+      state.materi = [
+        {
+          id: "M1",
+          judul: "Modul 1 - Pengantar Mekatronika.pdf",
+          pdfBase64: generateSamplePdfBase64("MODUL 1: PENGANTAR MEKATRONIKA", [
+            "Portal: mekatonika-mapansa (MAN 1 Pandeglang)",
+            "1. Pengertian Mekatronika: Sinergi teknik mesin, elektronika, kontrol, dan komputer.",
+            "2. Elemen Utama: Sensor, Mikrokontroler/PLC, Aktuator."
+          ])
+        },
+        {
+          id: "M2",
+          judul: "Modul 2 - Sensor & Aktuator.pdf",
+          pdfBase64: generateSamplePdfBase64("MODUL 2: SENSOR & AKTUATOR", [
+            "1. Sensor Induktif & Kapasitif untuk mendeteksi objek industri.",
+            "2. Aktuator Pneumatik dan Motor Listrik.",
+            "3. Kumpulkan laporan melalui Menu Tugas."
+          ])
+        }
+      ];
+    }
+
+    // Simpan / Muat State dari LocalStorage atau Firestore
+    function loadInitialData(callback) {
+      if (db) {
+        db.collection("appConfig").doc("main").onSnapshot(doc => {
+          if (doc.exists) {
+            const d = doc.data();
+            if (d.admin) state.admin = d.admin;
+            if (d.guru) state.guru = d.guru;
+            if (d.siswa) state.siswa = d.siswa;
+            if (d.judulTugas) state.judulTugas = d.judulTugas;
+          } else {
+            saveConfigToCloud();
+          }
+          refreshAllViews();
+        });
+        db.collection("materi").onSnapshot(snap => {
+          state.materi = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (state.materi.length === 0) {
+            seedMateriIfEmpty();
+            state.materi.forEach(m => db.collection("materi").doc(m.id).set(m));
+          }
+          refreshAllViews();
+        });
+        db.collection("tugas").onSnapshot(snap => {
+          state.tugas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          refreshAllViews();
+        });
+        if (callback) callback();
+      } else {
+        const saved = localStorage.getItem("mekatonika_mapansa_state_v2");
+        if (saved) {
+          try { state = JSON.parse(saved); } catch (e) {}
+        }
+        seedMateriIfEmpty();
+        saveToLocal();
+        if (callback) callback();
+      }
+    }
+
+    function saveToLocal() {
+      if (!db) {
+        localStorage.setItem("mekatonika_mapansa_state_v2", JSON.stringify(state));
+      }
+    }
+
+    function saveConfigToCloud() {
+      if (db) {
+        db.collection("appConfig").doc("main").set({
+          admin: state.admin,
+          guru: state.guru,
+          siswa: state.siswa,
+          judulTugas: state.judulTugas
+        });
+      } else {
+        saveToLocal();
+      }
+    }
+
+    function getDaftarKelas() {
+      const set = new Set(state.siswa.map(s => (s.kelas || "").trim()).filter(Boolean));
+      return Array.from(set).sort();
+    }
+
+    function getSiswaByKelas(kelas) {
+      return state.siswa.filter(s => (s.kelas || "").toLowerCase() === (kelas || "").toLowerCase());
+    }
+
+    // =========================================================================
+    // 3. LOGIN & LOGOUT (MENU MELAYANG)
+    // =========================================================================
+    function openLoginDialog(role) {
+      activeLoginRole = role;
+      document.getElementById("loginUserInput").value = "";
+      document.getElementById("loginPassInput").value = "";
+      document.getElementById("loginModalErr").textContent = "";
+
+      const isSiswa = role === "SISWA";
+      document.getElementById("loginUserWrap").classList.toggle("hidden", isSiswa);
+      document.getElementById("loginModalTitle").textContent =
+        role === "GURU" ? "Login Guru" : role === "SISWA" ? "Login Siswa" : "Login Admin";
+      document.getElementById("loginPassLabel").textContent = isSiswa ? "NISN" : "Password";
+      document.getElementById("loginPassInput").placeholder = isSiswa ? "Contoh: 0071234561" : "Masukkan password...";
+      document.getElementById("loginPassInput").inputMode = isSiswa ? "numeric" : "text";
+
+      // Password Guru dan NISN Siswa langsung tampil saat diketik; Admin tertutup
+      loginPassVisible = (role === "GURU" || role === "SISWA");
+      applyLoginPassVisibility();
+
+      document.getElementById("loginModal").classList.remove("hidden");
+    }
+
+    function toggleLoginPassEye() {
+      loginPassVisible = !loginPassVisible;
+      applyLoginPassVisibility();
+    }
+
+    function applyLoginPassVisibility() {
+      const inp = document.getElementById("loginPassInput");
+      inp.type = loginPassVisible ? "text" : "password";
+      document.getElementById("btnToggleLoginEye").textContent = loginPassVisible ? "👁️" : "🙈";
+    }
+
+    function closeLoginDialog() {
+      document.getElementById("loginModal").classList.add("hidden");
+    }
+
+    function handleLoginSubmit() {
+      const u = document.getElementById("loginUserInput").value.trim();
+      const p = document.getElementById("loginPassInput").value.trim();
+      let matched = null;
+
+      if (activeLoginRole === "ADMIN") {
+        if (state.admin.username.toLowerCase() === u.toLowerCase() && state.admin.passwordCode === p) {
+          matched = state.admin;
+        }
+      } else if (activeLoginRole === "GURU") {
+        matched = state.guru.find(g => g.username.toLowerCase() === u.toLowerCase() && g.passwordCode === p);
+      } else {
+        matched = state.siswa.find(s => s.nisn === p);
+      }
+
+      if (!matched) {
+        document.getElementById("loginModalErr").textContent =
+          activeLoginRole === "SISWA" ? "NISN Siswa tidak ditemukan!" : "User atau Password salah!";
+        return;
+      }
+
+      currentUser = matched;
+      closeLoginDialog();
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      document.getElementById("bgOverlay").classList.add("bg-overlay-inner");
+      document.getElementById("userGreeting").textContent = `${matched.nama} (${matched.role})`;
+
+      document.getElementById("navAdmin").classList.toggle("hidden", matched.role !== "ADMIN");
+      if (matched.role === "ADMIN") {
+        switchTab("admin", document.getElementById("navAdmin"));
+      } else {
+        switchTab("materi", document.getElementById("navMateri"));
+      }
+      refreshAllViews();
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("bgOverlay").classList.remove("bg-overlay-inner");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function switchTab(tab, btn) {
+      ["tabAdmin", "tabMateri", "tabTugas", "tabRekap"].forEach(id =>
+        document.getElementById(id).classList.add("hidden")
+      );
+      document.getElementById("tab" + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove("hidden");
+      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      refreshAllViews();
+    }
+
+    function refreshAllViews() {
+      if (!currentUser) return;
+      if (currentUser.role === "ADMIN") renderAdminView();
+      renderMateriView();
+      renderTugasView();
+      renderRekapView();
+    }
+
+    // =========================================================================
+    // 4. MENU ADMIN
+    // =========================================================================
+    function renderAdminView() {
+      document.getElementById("admEditUser").value = state.admin.username;
+      document.getElementById("admEditPass").value = state.admin.passwordCode;
+
+      const selGuru = document.getElementById("admSelectGuru");
+      const prevGuruIdx = selGuru.selectedIndex >= 0 ? selGuru.selectedIndex : 0;
+      selGuru.innerHTML = state.guru.map((g, i) => `<option value="${i}">${esc(g.nama)} (${esc(g.username)})</option>`).join("");
+      selGuru.selectedIndex = Math.min(prevGuruIdx, Math.max(0, state.guru.length - 1));
+      onSelectGuruChange();
+
+      document.getElementById("admJudulList").innerHTML = state.judulTugas.map((j, i) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0; border-bottom:1px solid #eee;">
+          <span>• ${esc(j)}</span>
+          <button class="btn-aksi-sm" style="color:var(--danger);" onclick="deleteJudulTugas(${i})">Hapus</button>
+        </div>
+      `).join("");
+
+      document.getElementById("admTotalSiswa").textContent = `Total Siswa Terdaftar: ${state.siswa.length} siswa`;
+      document.getElementById("admSiswaList").innerHTML = state.siswa.map(s => `
+        <div class="siswa-row-card">
+          <div>
+            <b>${esc(s.nama)}</b>
+            <div style="font-size:12px; color:#555;">NIS: ${esc(s.nis || "-")} | NISN: ${esc(s.nisn)} | ${esc(s.kelas)}</div>
+          </div>
+          <div>
+            <button class="btn-aksi-sm" onclick="openSiswaFormModal('${s.id}')">Edit</button>
+            <button class="btn-aksi-sm" style="color:var(--danger);" onclick="deleteSiswa('${s.id}')">Hapus</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function saveAdminAccount() {
+      const u = document.getElementById("admEditUser").value.trim();
+      const p = document.getElementById("admEditPass").value.trim();
+      if (!u || !p) return alert("User dan Password Admin wajib diisi!");
+      state.admin.username = u;
+      state.admin.passwordCode = p;
+      saveConfigToCloud();
+      alert("Akun Admin berhasil diperbarui!");
+    }
+
+    function onSelectGuruChange() {
+      const idx = parseInt(document.getElementById("admSelectGuru").value || "0", 10);
+      const g = state.guru[idx];
+      if (g) {
+        document.getElementById("admGuruUser").value = g.username;
+        document.getElementById("admGuruPass").value = g.passwordCode;
+      }
+    }
+
+    function saveGuruAccount() {
+      const idx = parseInt(document.getElementById("admSelectGuru").value || "0", 10);
+      const u = document.getElementById("admGuruUser").value.trim();
+      const p = document.getElementById("admGuruPass").value.trim();
+      if (!u || !p || !state.guru[idx]) return alert("User dan Password Guru wajib diisi!");
+      state.guru[idx].username = u;
+      state.guru[idx].passwordCode = p;
+      saveConfigToCloud();
+      renderAdminView();
+      alert("Akun Guru berhasil diperbarui!");
+    }
+
+    function addJudulTugas() {
+      const val = document.getElementById("admNewJudul").value.trim();
+      if (!val) return;
+      if (!state.judulTugas.includes(val)) {
+        state.judulTugas.push(val);
+        saveConfigToCloud();
+      }
+      document.getElementById("admNewJudul").value = "";
+      refreshAllViews();
+    }
+
+    function deleteJudulTugas(idx) {
+      state.judulTugas.splice(idx, 1);
+      saveConfigToCloud();
+      refreshAllViews();
+    }
+
+    // Upload & Template Data Siswa (NIS;NISN;NAMA SISWA;KELAS)
+    function openUploadSiswaModal() {
+      document.getElementById("uploadSiswaModal").classList.remove("hidden");
+    }
+
+    function downloadSiswaTemplate() {
+      const csv = "NIS;NISN;NAMA SISWA;KELAS\n25001;'0081234501;Contoh Siswa 1;X Mekatronika 1\n25002;'0081234502;Contoh Siswa 2;X Mekatronika 1\n";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      triggerDownload(blob, "template_data_siswa.csv");
+      closeModal("uploadSiswaModal");
+    }
+
+    function cleanCellText(raw) {
+      let s = String(raw ?? "").trim().replace(/^"+|"+$/g, "").replace(/^'+/, "").trim();
+      if (s.startsWith('="') && s.endsWith('"')) s = s.slice(2, -1);
+      if (s.endsWith(".0") && /^\d+$/.test(s.slice(0, -2))) s = s.slice(0, -2);
+      return s;
+    }
+
+    function handleUploadSiswaFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+
+      const processRows = (rows) => {
+        const imported = [];
+        rows.forEach((cols, idx) => {
+          if (cols.length >= 4) {
+            const c0 = cleanCellText(cols[0]);
+            let c1 = cleanCellText(cols[1]);
+            const c2 = cleanCellText(cols[2]);
+            const c3 = cleanCellText(cols[3]);
+
+            const isHeader = idx === 0 && (
+              c0.toUpperCase() === "NIS" || c1.toUpperCase() === "NISN" || c2.toUpperCase().includes("NAMA")
+            );
+            if (!isHeader && c1 && c2 && c3) {
+              if (/^\d{7,9}$/.test(c1)) c1 = c1.padStart(10, "0");
+              imported.push({
+                id: `S_${Date.now()}_${idx}`,
+                nama: c2, role: "SISWA", nis: c0, nisn: c1, kelas: c3
+              });
+            }
+          }
+        });
+        if (imported.length > 0) {
+          state.siswa = imported;
+          saveConfigToCloud();
+          refreshAllViews();
+          closeModal("uploadSiswaModal");
+          alert(`Berhasil upload ${imported.length} data siswa!`);
+        } else {
+          alert("Data kosong atau format kolom tidak sesuai (NIS;NISN;NAMA SISWA;KELAS)");
+        }
+      };
+
+      if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const lines = e.target.result.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
+          const rows = lines.map(l => l.split(l.includes(";") ? ";" : ","));
+          processRows(rows);
+        };
+        reader.readAsText(file);
+      } else if (typeof XLSX !== "undefined") {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
+          processRows(rows);
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        alert("Library Excel belum termuat. Gunakan format .csv (;).");
+      }
+      event.target.value = "";
+    }
+
+    function openSiswaFormModal(id) {
+      editingSiswaId = id;
+      const kelasList = getDaftarKelas();
+      if (id) {
+        const s = state.siswa.find(x => x.id === id);
+        document.getElementById("siswaFormModalTitle").textContent = "Edit Data Siswa";
+        document.getElementById("sfNis").value = s.nis || "";
+        document.getElementById("sfNisn").value = s.nisn || "";
+        document.getElementById("sfNama").value = s.nama || "";
+        document.getElementById("sfKelas").value = s.kelas || "";
+      } else {
+        document.getElementById("siswaFormModalTitle").textContent = "Tambah Siswa";
+        document.getElementById("sfNis").value = "";
+        document.getElementById("sfNisn").value = "";
+        document.getElementById("sfNama").value = "";
+        document.getElementById("sfKelas").value = kelasList[0] || "";
+      }
+      document.getElementById("siswaFormModal").classList.remove("hidden");
+    }
+
+    function saveSiswaForm() {
+      const nis = document.getElementById("sfNis").value.trim();
+      const nisn = document.getElementById("sfNisn").value.trim();
+      const nama = document.getElementById("sfNama").value.trim();
+      const kelas = document.getElementById("sfKelas").value.trim();
+      if (!nisn || !nama || !kelas) return alert("NISN, Nama Siswa, dan Kelas wajib diisi!");
+
+      if (editingSiswaId) {
+        const idx = state.siswa.findIndex(x => x.id === editingSiswaId);
+        if (idx >= 0) state.siswa[idx] = { ...state.siswa[idx], nis, nisn, nama, kelas };
+      } else {
+        state.siswa.push({ id: "S_" + Date.now(), nama, role: "SISWA", nis, nisn, kelas });
+      }
+      saveConfigToCloud();
+      closeModal("siswaFormModal");
+      refreshAllViews();
+    }
+
+    function deleteSiswa(id) {
+      const s = state.siswa.find(x => x.id === id);
+      if (!s || !confirm(`Hapus siswa "${s.nama}" (${s.kelas})?`)) return;
+      state.siswa = state.siswa.filter(x => x.id !== id);
+      saveConfigToCloud();
+      refreshAllViews();
+    }
+
+    // Backup & Restore JSON
+    function backupAllData() {
+      const payload = { version: 1, backupAt: new Date().toISOString(), ...state };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const d = new Date();
+      const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+      triggerDownload(blob, `backup_mekatonika_mapansa_${stamp}.json`);
+    }
+
+    function handleRestoreFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!confirm("Restore akan mengganti seluruh data saat ini dengan data dari file backup. Lanjutkan?")) {
+        event.target.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.admin || !Array.isArray(parsed.siswa)) {
+            return alert("File backup tidak valid!");
+          }
+          state.admin = parsed.admin;
+          state.guru = parsed.guru || [];
+          state.siswa = parsed.siswa || [];
+          state.judulTugas = parsed.judulTugas || [];
+          state.materi = parsed.materi || [];
+          state.tugas = parsed.tugas || [];
+
+          if (db) {
+            saveConfigToCloud();
+            state.materi.forEach(m => db.collection("materi").doc(m.id).set(m));
+            state.tugas.forEach(t => db.collection("tugas").doc(t.id).set(t));
+          } else {
+            saveToLocal();
+          }
+          refreshAllViews();
+          alert(`Restore berhasil! (${state.siswa.length} Siswa, ${state.materi.length} Materi, ${state.tugas.length} Tugas)`);
+        } catch (err) {
+          alert("Gagal membaca file backup: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    // =========================================================================
+    // 5. MENU MATERI & PDF VIEWER + ZOOM
+    // =========================================================================
+    function renderMateriView() {
+      const isAdmin = currentUser.role === "ADMIN";
+      const canUpload = isAdmin || currentUser.role === "GURU";
+      document.getElementById("materiUploadWrap").classList.toggle("hidden", !canUpload);
+      document.getElementById("materiHint").textContent = isAdmin
+        ? "Klik judul materi untuk membuka PDF, atau gunakan kolom Aksi untuk Edit/Hapus:"
+        : "Klik ikon PDF di bawah ini untuk membuka materi:";
+
+      const tableWrap = document.getElementById("materiAdminTableWrap");
+      const gridWrap = document.getElementById("materiGridWrap");
+
+      if (isAdmin) {
+        tableWrap.classList.remove("hidden");
+        gridWrap.classList.add("hidden");
+        let html = `<thead><tr><th style="width:48px;">No</th><th>Judul</th><th style="width:110px;">Aksi</th></tr></thead><tbody>`;
+        state.materi.forEach((m, i) => {
+          html += `
+            <tr>
+              <td>${i + 1}</td>
+              <td style="cursor:pointer;" onclick="openPdfViewer('${m.id}')">📄 ${esc(m.judul)}</td>
+              <td class="aksi-cell">
+                <button class="btn-aksi-sm" onclick="openEditMateri('${m.id}')">Edit</button>
+                <button class="btn-aksi-sm" style="color:var(--danger);" onclick="deleteMateri('${m.id}')">Hapus</button>
+              </td>
+            </tr>`;
+        });
+        html += "</tbody>";
+        document.getElementById("materiAdminTable").innerHTML = html;
+      } else {
+        tableWrap.classList.add("hidden");
+        gridWrap.classList.remove("hidden");
+        gridWrap.innerHTML = state.materi.map(m => `
+          <div class="materi-card" onclick="openPdfViewer('${m.id}')">
+            <div class="pdf-icon">📄</div>
+            <div style="font-size:13px; font-weight:600; word-break:break-word;">${esc(m.judul)}</div>
+            <div style="font-size:11px; color:var(--danger); margin-top:4px;">PDF</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    function handleUploadMateri(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (db && file.size > 750 * 1024) {
+        alert("Maksimal ukuran PDF 750 KB untuk sinkronisasi Firebase gratis.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const item = { id: "M_" + Date.now(), judul: file.name, pdfBase64: e.target.result.split(",")[1] };
+        if (db) db.collection("materi").doc(item.id).set(item);
+        else { state.materi.push(item); saveToLocal(); renderMateriView(); }
+        alert("Materi PDF berhasil diupload!");
+      };
+      reader.readAsDataURL(file);
+      event.target.value = "";
+    }
+
+    function openEditMateri(id) {
+      const m = state.materi.find(x => x.id === id);
+      if (!m) return;
+      editingMateriId = id;
+      document.getElementById("emJudul").value = m.judul;
+      document.getElementById("emFile").value = "";
+      document.getElementById("editMateriModal").classList.remove("hidden");
+    }
+
+    function saveEditMateri() {
+      const judul = document.getElementById("emJudul").value.trim();
+      if (!judul) return alert("Judul materi tidak boleh kosong!");
+      const idx = state.materi.findIndex(x => x.id === editingMateriId);
+      if (idx < 0) return;
+
+      const fileInp = document.getElementById("emFile");
+      const finalize = (newBase64) => {
+        state.materi[idx].judul = judul;
+        if (newBase64) state.materi[idx].pdfBase64 = newBase64;
+        if (db) db.collection("materi").doc(state.materi[idx].id).set(state.materi[idx]);
+        else saveToLocal();
+        closeModal("editMateriModal");
+        renderMateriView();
+      };
+
+      if (fileInp.files.length > 0) {
+        const reader = new FileReader();
+        reader.onload = (e) => finalize(e.target.result.split(",")[1]);
+        reader.readAsDataURL(fileInp.files[0]);
+      } else {
+        finalize(null);
+      }
+    }
+
+    function deleteMateri(id) {
+      const m = state.materi.find(x => x.id === id);
+      if (!m || !confirm(`Hapus materi "${m.judul}"?`)) return;
+      if (db) db.collection("materi").doc(id).delete();
+      else { state.materi = state.materi.filter(x => x.id !== id); saveToLocal(); renderMateriView(); }
+    }
+
+    async function openPdfViewer(id) {
+      const m = state.materi.find(x => x.id === id);
+      if (!m) return;
+      pdfZoom = 1.0;
+      updateZoomUi();
+      document.getElementById("pdfViewerTitle").textContent = m.judul;
+      const wrap = document.getElementById("pdfCanvasWrap");
+      wrap.innerHTML = "<p style='color:#fff;'>Memuat dokumen PDF...</p>";
+      document.getElementById("pdfViewerModal").classList.remove("hidden");
+
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const raw = atob(m.pdfBase64);
+        const uint8 = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) uint8[i] = raw.charCodeAt(i);
+        const pdf = await pdfjsLib.getDocument({ data: uint8 }).promise;
+
+        wrap.innerHTML = "";
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({ scale: 2.0 });
+          const box = document.createElement("div");
+          box.className = "pdf-page-box";
+          const canvas = document.createElement("canvas");
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+          box.appendChild(canvas);
+          wrap.appendChild(box);
+        }
+      } catch (err) {
+        wrap.innerHTML = `<p style="color:#ff8a80;">Gagal menampilkan PDF: ${esc(err.message)}</p>`;
+      }
+    }
+
+    function changePdfZoom(delta) {
+      pdfZoom = Math.min(4.0, Math.max(1.0, pdfZoom + delta));
+      updateZoomUi();
+    }
+    function resetPdfZoom() { pdfZoom = 1.0; updateZoomUi(); }
+    function toggleDoubleTapZoom() { pdfZoom = pdfZoom > 1.2 ? 1.0 : 2.2; updateZoomUi(); }
+    function updateZoomUi() {
+      document.getElementById("pdfZoomLabel").textContent = `${Math.round(pdfZoom * 100)}%`;
+      const base = Math.max(260, window.innerWidth - 28);
+      document.getElementById("pdfCanvasWrap").style.width = `${base * pdfZoom}px`;
+    }
+    function closePdfViewer() {
+      document.getElementById("pdfViewerModal").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 6. MENU TUGAS (DROPDOWN JUDUL, OCR LINK, CEK DUPLIKAT BLOK MERAH)
+    // =========================================================================
+    function renderTugasView() {
+      const kelasList = getDaftarKelas();
+      const selKelas = document.getElementById("tugasKelas");
+      const prevKelas = selKelas.value;
+      selKelas.innerHTML = kelasList.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+      if (kelasList.includes(prevKelas)) selKelas.value = prevKelas;
+      else if (currentUser.role === "SISWA" && kelasList.includes(currentUser.kelas)) selKelas.value = currentUser.kelas;
+
+      updateTugasSiswaDropdown();
+
+      const selJudul = document.getElementById("tugasJudul");
+      const prevJudul = selJudul.value;
+      selJudul.innerHTML = state.judulTugas.map(j => `<option value="${esc(j)}">${esc(j)}</option>`).join("");
+      if (state.judulTugas.includes(prevJudul)) selJudul.value = prevJudul;
+
+      checkInputLinkDuplicate();
+      renderTugasTerkirimTable();
+    }
+
+    function updateTugasSiswaDropdown() {
+      const kelas = document.getElementById("tugasKelas").value;
+      const list = getSiswaByKelas(kelas);
+      const sel = document.getElementById("tugasSiswa");
+      sel.innerHTML = list.map(s => `<option value="${esc(s.nama)}">${esc(s.nama)}</option>`).join("");
+      if (currentUser && currentUser.role === "SISWA" && currentUser.kelas === kelas) {
+        sel.value = currentUser.nama;
+      }
+    }
+
+    function checkInputLinkDuplicate() {
+      const val = document.getElementById("tugasLink").value.trim();
+      const isDup = val && val !== "-" && state.tugas.some(t => t.id !== editingTugasId && (t.link || "").trim() === val);
+      document.getElementById("tugasLink").classList.toggle("input-error", isDup);
+      document.getElementById("tugasLinkDupWarn").classList.toggle("hidden", !isDup);
+    }
+
+    async function handleScanLinkPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById("scanLinkStatus");
+      statusEl.classList.remove("hidden");
+
+      try {
+        if (typeof Tesseract === "undefined") throw new Error("OCR belum termuat");
+        const res = await Tesseract.recognize(file, "eng");
+        const raw = res.data.text || "";
+        const cleaned = raw.replace(/https?\s*:\s*\/\s*\/\s*/gi, m =>
+          m.toLowerCase().startsWith("https") ? "https://" : "http://"
+        );
+        const regex = /((https?:\/\/|www\.)[^\s<>"{}|\\^`\[\]]+)|([a-zA-Z0-9.-]+\.(com|id|ly|me|gle|be|org|net|edu|io|app)\/[^\s<>"{}|\\^`\[\]]*)/gi;
+        const found = [...new Set((cleaned.match(regex) || []).map(u => {
+          let x = u.replace(/[.,;)\]"']+$/, "");
+          if (!/^https?:\/\//i.test(x)) x = "https://" + x;
+          return x;
+        }))];
+
+        if (found.length === 1) {
+          document.getElementById("tugasLink").value = found[0];
+          checkInputLinkDuplicate();
+          alert("Link otomatis terisi!");
+        } else if (found.length > 1) {
+          document.getElementById("ocrLinksList").innerHTML = found.map(u => `
+            <button class="btn btn-outline" style="width:100%; margin-bottom:8px; word-break:break-all;" onclick="pickOcrLink('${esc(u)}')">${esc(u)}</button>
+          `).join("");
+          document.getElementById("ocrLinksModal").classList.remove("hidden");
+        } else if (raw.trim()) {
+          if (confirm(`Format URL belum terdeteksi otomatis. Salin teks ini ke kotak Link?\n\n${raw.trim()}`)) {
+            document.getElementById("tugasLink").value = raw.trim().replace(/\n/g, "");
+            checkInputLinkDuplicate();
+          }
+        } else {
+          alert("Teks tidak terbaca. Coba foto lebih dekat dan jelas.");
+        }
+      } catch (err) {
+        alert("Gagal membaca foto: " + err.message);
+      } finally {
+        statusEl.classList.add("hidden");
+        event.target.value = "";
+      }
+    }
+
+    function pickOcrLink(url) {
+      document.getElementById("tugasLink").value = url;
+      checkInputLinkDuplicate();
+      closeModal("ocrLinksModal");
+    }
+
+    function submitTugas() {
+      const kelas = document.getElementById("tugasKelas").value;
+      const namaSiswa = document.getElementById("tugasSiswa").value;
+      const namaTugas = document.getElementById("tugasJudul").value;
+      const link = document.getElementById("tugasLink").value.trim() || "-";
+      const fileInp = document.getElementById("tugasLampiran");
+      const lampiranNama = fileInp.files.length > 0 ? fileInp.files[0].name : "-";
+
+      if (!kelas || !namaSiswa || !namaTugas) return alert("Kelas, Siswa, dan Judul Tugas wajib dipilih!");
+
+      if (editingTugasId) {
+        const idx = state.tugas.findIndex(t => t.id === editingTugasId);
+        if (idx >= 0) {
+          state.tugas[idx] = {
+            ...state.tugas[idx],
+            kelas, namaSiswa, namaTugas, link,
+            lampiranNama: lampiranNama !== "-" ? lampiranNama : state.tugas[idx].lampiranNama
+          };
+          if (db) db.collection("tugas").doc(editingTugasId).set(state.tugas[idx]);
+        }
+        alert("Tugas berhasil diperbarui!");
+      } else {
+        const item = { id: "T_" + Date.now(), kelas, namaSiswa, namaTugas, link, lampiranNama };
+        state.tugas.push(item);
+        if (db) db.collection("tugas").doc(item.id).set(item);
+        alert("Tugas berhasil dikirim!");
+      }
+      if (!db) saveToLocal();
+      resetTugasForm();
+      refreshAllViews();
+    }
+
+    function editTugas(id) {
+      const t = state.tugas.find(x => x.id === id);
+      if (!t) return;
+      editingTugasId = id;
+      document.getElementById("tugasFormTitle").textContent = "Edit Tugas Terkirim";
+      document.getElementById("btnKirimTugas").textContent = "Simpan Edit";
+      document.getElementById("btnBatalEditTugas").classList.remove("hidden");
+
+      document.getElementById("tugasKelas").value = t.kelas;
+      updateTugasSiswaDropdown();
+      document.getElementById("tugasSiswa").value = t.namaSiswa;
+      document.getElementById("tugasJudul").value = t.namaTugas;
+      document.getElementById("tugasLink").value = t.link === "-" ? "" : t.link;
+      checkInputLinkDuplicate();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function deleteTugas(id) {
+      const t = state.tugas.find(x => x.id === id);
+      if (!t || !confirm(`Hapus tugas "${t.namaTugas}" milik ${t.namaSiswa}?`)) return;
+      if (db) db.collection("tugas").doc(id).delete();
+      else { state.tugas = state.tugas.filter(x => x.id !== id); saveToLocal(); }
+      if (editingTugasId === id) resetTugasForm();
+      refreshAllViews();
+    }
+
+    function resetTugasForm() {
+      editingTugasId = null;
+      document.getElementById("tugasFormTitle").textContent = "Menu Tugas";
+      document.getElementById("btnKirimTugas").textContent = "Kirim";
+      document.getElementById("btnBatalEditTugas").classList.add("hidden");
+      document.getElementById("tugasLink").value = "";
+      document.getElementById("tugasLampiran").value = "";
+      checkInputLinkDuplicate();
+    }
+
+    function renderTugasTerkirimTable() {
+      const isGuruOrAdmin = currentUser.role === "GURU" || currentUser.role === "ADMIN";
+      let html = `<thead><tr><th>No</th><th>Kelas</th><th>Siswa</th><th>Tugas</th><th>Link</th><th>Lampiran</th>`;
+      if (isGuruOrAdmin) html += `<th>Aksi</th>`;
+      html += `</tr></thead><tbody>`;
+
+      state.tugas.forEach((t, idx) => {
+        const linkTrim = (t.link || "").trim();
+        const isDupLater = linkTrim && linkTrim !== "-" &&
+          state.tugas.slice(0, idx).some(prev => (prev.link || "").trim() === linkTrim);
+
+        html += `<tr>
+          <td>${idx + 1}</td>
+          <td>${esc(t.kelas)}</td>
+          <td>${esc(t.namaSiswa)}</td>
+          <td>${esc(t.namaTugas)}</td>
+          <td class="${isDupLater ? "cell-dup-red" : ""}" style="word-break:break-all;">${esc(t.link)}</td>
+          <td>${esc(t.lampiranNama)}</td>`;
+        if (isGuruOrAdmin) {
+          html += `<td class="aksi-cell">
+            <button class="btn-aksi-sm" onclick="editTugas('${t.id}')">Edit</button>
+            <button class="btn-aksi-sm" style="color:var(--danger);" onclick="deleteTugas('${t.id}')">Hapus</button>
+          </td>`;
+        }
+        html += `</tr>`;
+      });
+      html += `</tbody>`;
+      document.getElementById("tugasTerkirimTable").innerHTML = html;
+    }
+
+    // =========================================================================
+    // 7. MENU REKAP TUGAS & EXPORT XLS / PDF (KHUSUS GURU & ADMIN)
+    // =========================================================================
+    function renderRekapView() {
+      const canExport = currentUser.role === "GURU" || currentUser.role === "ADMIN";
+      document.getElementById("rekapExportRow").classList.toggle("hidden", !canExport);
+
+      const kelasList = getDaftarKelas();
+      const sel = document.getElementById("rekapKelas");
+      const prev = sel.value;
+      sel.innerHTML = kelasList.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join("");
+      if (kelasList.includes(prev)) sel.value = prev;
+      renderRekapTable();
+    }
+
+    function getRekapData() {
+      const kelas = document.getElementById("rekapKelas").value;
+      const siswaList = getSiswaByKelas(kelas);
+      const tugasKelas = state.tugas.filter(t => (t.kelas || "").toLowerCase() === (kelas || "").toLowerCase());
+      const tugasUnik = [...new Set(tugasKelas.map(t => t.namaTugas))];
+      return { kelas, siswaList, tugasKelas, tugasUnik };
+    }
+
+    function renderRekapTable() {
+      const { siswaList, tugasKelas, tugasUnik } = getRekapData();
+      let html = `<thead><tr><th>No</th><th>Nama Siswa</th>`;
+      if (tugasUnik.length === 0) html += `<th>Belum Ada Tugas</th>`;
+      else tugasUnik.forEach(nt => { html += `<th>${esc(nt)}</th>`; });
+      html += `</tr></thead><tbody>`;
+
+      siswaList.forEach((s, i) => {
+        html += `<tr><td>${i + 1}</td><td>${esc(s.nama)}</td>`;
+        if (tugasUnik.length === 0) {
+          html += `<td>-</td>`;
+        } else {
+          tugasUnik.forEach(nt => {
+            const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
+            html += sudah
+              ? `<td class="status-sudah">Sudah Mengumpulkan</td>`
+              : `<td class="status-belum">Belum</td>`;
+          });
+        }
+        html += `</tr>`;
+      });
+      html += `</tbody>`;
+      document.getElementById("rekapTable").innerHTML = html;
+    }
+
+    function exportRekapXls() {
+      const { kelas, siswaList, tugasKelas, tugasUnik } = getRekapData();
+      let html = `<html><head><meta charset="UTF-8"></head><body>
+        <h3>REKAP TUGAS MEKATRONIKA - mekatonika-mapansa</h3>
+        <p><b>Kelas:</b> ${esc(kelas)}</p>
+        <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;">
+        <thead><tr>
+          <th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">No</th>
+          <th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">Nama Siswa</th>`;
+      if (tugasUnik.length === 0) html += `<th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">Belum Ada Tugas</th>`;
+      else tugasUnik.forEach(nt => { html += `<th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">${esc(nt)}</th>`; });
+      html += `</tr></thead><tbody>`;
+
+      siswaList.forEach((s, i) => {
+        html += `<tr><td style="text-align:left;">${i + 1}</td><td style="text-align:left;">${esc(s.nama)}</td>`;
+        if (tugasUnik.length === 0) html += `<td style="text-align:left;">-</td>`;
+        else tugasUnik.forEach(nt => {
+          const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
+          html += `<td style="text-align:left; color:${sudah ? "#2E7D32" : "#C62828"};">${sudah ? "Sudah Mengumpulkan" : "Belum"}</td>`;
+        });
+        html += `</tr>`;
+      });
+      html += `</tbody></table></body></html>`;
+
+      const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+      triggerDownload(blob, `Rekap_Tugas_${kelas.replace(/\s+/g, "_")}.xls`);
+    }
+
+    function exportRekapPdf() {
+      if (typeof window.jspdf === "undefined") return alert("Library PDF belum termuat!");
+      const { kelas, siswaList, tugasKelas, tugasUnik } = getRekapData();
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+
+      const margin = 30;
+      const pageW = 842;
+      const pageH = 595;
+      const noW = 36;
+      const namaW = 170;
+      const cols = tugasUnik.length === 0 ? ["Belum Ada Tugas"] : tugasUnik;
+      const taskW = Math.max(80, (pageW - margin * 2 - noW - namaW) / cols.length);
+
+      const drawHeader = (startY) => {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(14);
+        doc.setTextColor(0, 0, 0);
+        doc.text("REKAP TUGAS MEKATRONIKA - mekatonika-mapansa", margin, startY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(11);
+        doc.text(`Kelas: ${kelas}`, margin, startY + 18);
+
+        const y = startY + 30;
+        const h = 28;
+        let x = margin;
+        doc.setFillColor(187, 222, 251);
+        doc.setDrawColor(0, 0, 0);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+
+        doc.rect(x, y, noW, h, "FD");
+        doc.text("No", x + noW / 2, y + 18, { align: "center" });
+        x += noW;
+
+        doc.rect(x, y, namaW, h, "FD");
+        doc.text("Nama Siswa", x + namaW / 2, y + 18, { align: "center" });
+        x += namaW;
+
+        cols.forEach(nt => {
+          doc.rect(x, y, taskW, h, "FD");
+          const lbl = nt.length > 18 ? nt.slice(0, 16) + ".." : nt;
+          doc.text(lbl, x + taskW / 2, y + 18, { align: "center" });
+          x += taskW;
+        });
+        return y + h;
+      };
+
+      let y = drawHeader(40);
+      const rowH = 24;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+
+      siswaList.forEach((s, i) => {
+        if (y + rowH > pageH - margin) {
+          doc.addPage();
+          y = drawHeader(40);
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(10);
+        }
+        let x = margin;
+        doc.setTextColor(0, 0, 0);
+        doc.rect(x, y, noW, rowH, "S");
+        doc.text(String(i + 1), x + 6, y + 16);
+        x += noW;
+
+        doc.rect(x, y, namaW, rowH, "S");
+        doc.text(s.nama.length > 26 ? s.nama.slice(0, 24) + ".." : s.nama, x + 6, y + 16);
+        x += namaW;
+
+        if (tugasUnik.length === 0) {
+          doc.rect(x, y, taskW, rowH, "S");
+          doc.text("-", x + 6, y + 16);
+        } else {
+          tugasUnik.forEach(nt => {
+            const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
+            doc.setTextColor(sudah ? 46 : 198, sudah ? 125 : 40, sudah ? 50 : 40);
+            doc.rect(x, y, taskW, rowH, "S");
+            doc.text(sudah ? "Sudah" : "Belum", x + 6, y + 16);
+            x += taskW;
+          });
+        }
+        y += rowH;
+      });
+
+      doc.save(`Rekap_Tugas_${kelas.replace(/\s+/g, "_")}.pdf`);
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Inisialisasi saat halaman dibuka
+    loadInitialData();
+  </script>
+</body>
+</html>
