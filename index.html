@@ -1817,31 +1817,32 @@ let cropSourceImg = null;
       renderRekapTable();
     }
 
-    function getRekapData() {
+function getRekapData() {
       const kelas = document.getElementById("rekapKelas").value;
       const siswaList = getSiswaByKelas(kelas);
       const tugasKelas = state.tugas.filter(t => (t.kelas || "").toLowerCase() === (kelas || "").toLowerCase());
-      const tugasUnik = [...new Set(tugasKelas.map(t => t.namaTugas))];
+      // Header langsung muncul sesuai seluruh isi Daftar Judul Tugas
+      const tugasUnik = state.judulTugas || [];
       return { kelas, siswaList, tugasKelas, tugasUnik };
     }
 
-function renderRekapTable() {
+    function renderRekapTable() {
       const { siswaList, tugasKelas, tugasUnik } = getRekapData();
       let html = `<thead><tr><th>No</th><th>Nama Siswa</th>`;
-      if (tugasUnik.length === 0) html += `<th>Belum Ada Tugas</th>`;
+      if (tugasUnik.length === 0) html += `<th>Belum Ada Judul Tugas</th>`;
       else tugasUnik.forEach(nt => { html += `<th>${esc(nt)}</th>`; });
       html += `</tr></thead><tbody>`;
 
       siswaList.forEach((s, i) => {
         html += `<tr><td>${i + 1}</td><td>${esc(s.nama)}</td>`;
         if (tugasUnik.length === 0) {
-          html += `<td>-</td>`;
+          html += `<td style="text-align:center;">-</td>`;
         } else {
           tugasUnik.forEach(nt => {
             const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
             html += sudah
-              ? `<td class="status-sudah" style="font-size:16px;">✔</td>`
-              : `<td class="status-belum" style="font-size:16px; font-weight:700;">✖</td>`;
+              ? `<td class="status-sudah" style="text-align:center; font-size:16px;">✔</td>`
+              : `<td class="status-belum" style="text-align:center; font-size:16px; font-weight:700;">✖</td>`;
           });
         }
         html += `</tr>`;
@@ -1859,16 +1860,16 @@ function renderRekapTable() {
         <thead><tr>
           <th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">No</th>
           <th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">Nama Siswa</th>`;
-      if (tugasUnik.length === 0) html += `<th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">Belum Ada Tugas</th>`;
+      if (tugasUnik.length === 0) html += `<th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">Belum Ada Judul Tugas</th>`;
       else tugasUnik.forEach(nt => { html += `<th style="background-color:#BBDEFB; text-align:center; font-weight:bold;">${esc(nt)}</th>`; });
       html += `</tr></thead><tbody>`;
 
       siswaList.forEach((s, i) => {
         html += `<tr><td style="text-align:left;">${i + 1}</td><td style="text-align:left;">${esc(s.nama)}</td>`;
-        if (tugasUnik.length === 0) html += `<td style="text-align:left;">-</td>`;
+        if (tugasUnik.length === 0) html += `<td style="text-align:center;">-</td>`;
         else tugasUnik.forEach(nt => {
           const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
-          html += `<td style="text-align:left; font-weight:bold; color:${sudah ? "#2E7D32" : "#C62828"};">${sudah ? "&#10004;" : "&#10006;"}</td>`;
+          html += `<td style="text-align:center; font-weight:bold; color:${sudah ? "#2E7D32" : "#C62828"};">${sudah ? "&#10004;" : "&#10006;"}</td>`;
         });
         html += `</tr>`;
       });
@@ -1889,7 +1890,7 @@ function renderRekapTable() {
       const pageH = 595;
       const noW = 36;
       const namaW = 170;
-      const cols = tugasUnik.length === 0 ? ["Belum Ada Tugas"] : tugasUnik;
+      const cols = tugasUnik.length === 0 ? ["Belum Ada Judul Tugas"] : tugasUnik;
       const taskW = Math.max(80, (pageW - margin * 2 - noW - namaW) / cols.length);
 
       const drawHeader = (startY) => {
@@ -1953,7 +1954,7 @@ function renderRekapTable() {
 
         if (tugasUnik.length === 0) {
           doc.rect(x, y, taskW, rowH, "S");
-          doc.text("-", x + 6, y + 16);
+          doc.text("-", x + taskW / 2, y + 16, { align: "center" });
         } else {
           tugasUnik.forEach(nt => {
             const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
@@ -1961,9 +1962,9 @@ function renderRekapTable() {
             doc.setLineWidth(0.75);
             doc.rect(x, y, taskW, rowH, "S");
 
-            // Gambar vektor simbol ceklis hijau / silang merah di dalam sel PDF
-            const cx = x + 12;
-            const cy = y + 12;
+            // Posisi simbol ceklis / silang rata tengah di dalam sel
+            const cx = x + taskW / 2;
+            const cy = y + rowH / 2;
             doc.setLineWidth(1.8);
             if (sudah) {
               doc.setDrawColor(46, 125, 50);
@@ -1984,7 +1985,6 @@ function renderRekapTable() {
 
       doc.save(`Rekap_Tugas_${kelas.replace(/\s+/g, "_")}.pdf`);
     }
-
     function triggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
