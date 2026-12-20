@@ -573,6 +573,23 @@
     </div>
   </div>
 
+<!-- MODAL KOTAK CROP FOTO LINK -->
+  <div id="cropLinkModal" class="modal-backdrop hidden">
+    <div class="modal-dialog" style="max-width:440px;">
+      <h3>Paskan Kotak Crop ke Teks Link</h3>
+      <p style="font-size:12px; color:#555; margin:0 0 10px;">
+        Geser sudut kotak atau bagian tengah kotak untuk mengepaskan tulisan link, lalu klik <b>Pilih</b>.
+      </p>
+      <div style="background:#000; text-align:center; border-radius:8px; overflow:hidden; padding:4px;">
+        <canvas id="cropCanvas" style="touch-action:none; display:inline-block;"></canvas>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeCropModal()">Batal</button>
+        <button class="btn btn-primary" onclick="confirmCropAndScan()">Pilih</button>
+      </div>
+    </div>
+  </div>
+  
   <!-- MODAL PDF VIEWER + ZOOM -->
   <div id="pdfViewerModal" class="pdf-modal hidden">
     <div class="pdf-topbar">
@@ -1341,15 +1358,161 @@ const firebaseConfig = {
       document.getElementById("tugasLinkDupWarn").classList.toggle("hidden", !isDup);
     }
 
-    async function handleScanLinkPhoto(event) {
+let cropSourceImg = null;
+    let cropBox = { l: 0.08, t: 0.35, r: 0.92, b: 0.65 };
+    let cropDragMode = 0;
+
+    function handleScanLinkPhoto(event) {
       const file = event.target.files[0];
       if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          cropSourceImg = img;
+          cropBox = { l: 0.08, t: 0.35, r: 0.92, b: 0.65 };
+          initCropCanvas();
+          document.getElementById("cropLinkModal").classList.remove("hidden");
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = "";
+    }
+
+    function closeCropModal() {
+      document.getElementById("cropLinkModal").classList.add("hidden");
+      cropSourceImg = null;
+    }
+
+    function initCropCanvas() {
+      const canvas = document.getElementById("cropCanvas");
+      const maxW = Math.min(380, window.innerWidth - 76);
+      const maxH = 340;
+      const ratio = cropSourceImg.width / cropSourceImg.height;
+      let w = maxW, h = maxW / ratio;
+      if (h > maxH) { h = maxH; w = maxH * ratio; }
+      canvas.width = Math.round(w);
+      canvas.height = Math.round(h);
+      canvas.style.width = canvas.width + "px";
+      canvas.style.height = canvas.height + "px";
+      drawCropCanvas();
+
+      const getPos = (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const pt = ev.touches ? ev.touches[0] : ev;
+        return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+      };
+
+      const startDrag = (ev) => {
+        ev.preventDefault();
+        const p = getPos(ev);
+        const l = cropBox.l * canvas.width, t = cropBox.t * canvas.height;
+        const r = cropBox.r * canvas.width, b = cropBox.b * canvas.height;
+        const d = 24;
+        const dist = (x1, y1, x2, y2) => Math.hypot(x1 - x2, y1 - y2);
+        if (dist(p.x, p.y, l, t) <= d) cropDragMode = 1;
+        else if (dist(p.x, p.y, r, t) <= d) cropDragMode = 2;
+        else if (dist(p.x, p.y, l, b) <= d) cropDragMode = 3;
+        else if (dist(p.x, p.y, r, b) <= d) cropDragMode = 4;
+        else if (p.x >= l && p.x <= r && p.y >= t && p.y <= b) {
+          cropDragMode = 5;
+          canvas._lastPos = p;
+        } else cropDragMode = 0;
+      };
+
+      const moveDrag = (ev) => {
+        if (!cropDragMode) return;
+        ev.preventDefault();
+        const p = getPos(ev);
+        const nx = Math.max(0, Math.min(1, p.x / canvas.width));
+        const ny = Math.max(0, Math.min(1, p.y / canvas.height));
+        const minW = 0.12, minH = 0.06;
+
+        if (cropDragMode === 1) {
+          cropBox.l = Math.min(nx, cropBox.r - minW);
+          cropBox.t = Math.min(ny, cropBox.b - minH);
+        } else if (cropDragMode === 2) {
+          cropBox.r = Math.max(nx, cropBox.l + minW);
+          cropBox.t = Math.min(ny, cropBox.b - minH);
+        } else if (cropDragMode === 3) {
+          cropBox.l = Math.min(nx, cropBox.r - minW);
+          cropBox.b = Math.max(ny, cropBox.t + minH);
+        } else if (cropDragMode === 4) {
+          cropBox.r = Math.max(nx, cropBox.l + minW);
+          cropBox.b = Math.max(ny, cropBox.t + minH);
+        } else if (cropDragMode === 5 && canvas._lastPos) {
+          const dx = (p.x - canvas._lastPos.x) / canvas.width;
+          const dy = (p.y - canvas._lastPos.y) / canvas.height;
+          const bw = cropBox.r - cropBox.l, bh = cropBox.b - cropBox.t;
+          cropBox.l = Math.max(0, Math.min(1 - bw, cropBox.l + dx));
+          cropBox.t = Math.max(0, Math.min(1 - bh, cropBox.t + dy));
+          cropBox.r = cropBox.l + bw;
+          cropBox.b = cropBox.t + bh;
+          canvas._lastPos = p;
+        }
+        drawCropCanvas();
+      };
+
+      const endDrag = () => { cropDragMode = 0; };
+
+      canvas.onmousedown = startDrag;
+      canvas.onmousemove = moveDrag;
+      canvas.onmouseup = endDrag;
+      canvas.ontouchstart = startDrag;
+      canvas.ontouchmove = moveDrag;
+      canvas.ontouchend = endDrag;
+    }
+
+    function drawCropCanvas() {
+      const canvas = document.getElementById("cropCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(cropSourceImg, 0, 0, w, h);
+
+      const l = cropBox.l * w, t = cropBox.t * h, r = cropBox.r * w, b = cropBox.b * h;
+      ctx.fillStyle = "rgba(0,0,0,0.58)";
+      ctx.fillRect(0, 0, w, t);
+      ctx.fillRect(0, b, w, h - b);
+      ctx.fillRect(0, t, l, b - t);
+      ctx.fillRect(r, t, w - r, b - t);
+
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(l, t, r - l, b - t);
+
+      [[l, t], [r, t], [l, b], [r, b]].forEach(([cx, cy]) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+        ctx.fillStyle = "#00e5ff";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff";
+        ctx.fill();
+      });
+    }
+
+    async function confirmCropAndScan() {
+      if (!cropSourceImg) return;
+      const sx = Math.round(cropBox.l * cropSourceImg.width);
+      const sy = Math.round(cropBox.t * cropSourceImg.height);
+      const sw = Math.max(10, Math.round((cropBox.r - cropBox.l) * cropSourceImg.width));
+      const sh = Math.max(10, Math.round((cropBox.b - cropBox.t) * cropSourceImg.height));
+
+      const off = document.createElement("canvas");
+      off.width = sw;
+      off.height = sh;
+      off.getContext("2d").drawImage(cropSourceImg, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      closeCropModal();
       const statusEl = document.getElementById("scanLinkStatus");
       statusEl.classList.remove("hidden");
 
       try {
         if (typeof Tesseract === "undefined") throw new Error("OCR belum termuat");
-        const res = await Tesseract.recognize(file, "eng");
+        const res = await Tesseract.recognize(off, "eng");
         const raw = res.data.text || "";
         const cleaned = raw.replace(/https?\s*:\s*\/\s*\/\s*/gi, m =>
           m.toLowerCase().startsWith("https") ? "https://" : "http://"
@@ -1364,28 +1527,26 @@ const firebaseConfig = {
         if (found.length === 1) {
           document.getElementById("tugasLink").value = found[0];
           checkInputLinkDuplicate();
-          alert("Link otomatis terisi!");
+          alert("Link terpilih masuk ke kotak Link!");
         } else if (found.length > 1) {
           document.getElementById("ocrLinksList").innerHTML = found.map(u => `
             <button class="btn btn-outline" style="width:100%; margin-bottom:8px; word-break:break-all;" onclick="pickOcrLink('${esc(u)}')">${esc(u)}</button>
           `).join("");
           document.getElementById("ocrLinksModal").classList.remove("hidden");
         } else if (raw.trim()) {
-          if (confirm(`Format URL belum terdeteksi otomatis. Salin teks ini ke kotak Link?\n\n${raw.trim()}`)) {
-            document.getElementById("tugasLink").value = raw.trim().replace(/\n/g, "");
-            checkInputLinkDuplicate();
-          }
+          document.getElementById("tugasLink").value = raw.trim().replace(/\n/g, "");
+          checkInputLinkDuplicate();
+          alert("Teks terpilih masuk ke kotak Link!");
         } else {
-          alert("Teks tidak terbaca. Coba foto lebih dekat dan jelas.");
+          alert("Teks di dalam kotak crop tidak terbaca. Coba paskan lagi.");
         }
       } catch (err) {
         alert("Gagal membaca foto: " + err.message);
       } finally {
         statusEl.classList.add("hidden");
-        event.target.value = "";
       }
     }
-
+    
     function pickOcrLink(url) {
       document.getElementById("tugasLink").value = url;
       checkInputLinkDuplicate();
