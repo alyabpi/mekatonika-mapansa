@@ -1825,7 +1825,7 @@ let cropSourceImg = null;
       return { kelas, siswaList, tugasKelas, tugasUnik };
     }
 
-    function renderRekapTable() {
+function renderRekapTable() {
       const { siswaList, tugasKelas, tugasUnik } = getRekapData();
       let html = `<thead><tr><th>No</th><th>Nama Siswa</th>`;
       if (tugasUnik.length === 0) html += `<th>Belum Ada Tugas</th>`;
@@ -1840,8 +1840,8 @@ let cropSourceImg = null;
           tugasUnik.forEach(nt => {
             const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
             html += sudah
-              ? `<td class="status-sudah">Sudah Mengumpulkan</td>`
-              : `<td class="status-belum">Belum</td>`;
+              ? `<td class="status-sudah" style="font-size:16px;">✔</td>`
+              : `<td class="status-belum" style="font-size:16px; font-weight:700;">✖</td>`;
           });
         }
         html += `</tr>`;
@@ -1868,7 +1868,7 @@ let cropSourceImg = null;
         if (tugasUnik.length === 0) html += `<td style="text-align:left;">-</td>`;
         else tugasUnik.forEach(nt => {
           const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
-          html += `<td style="text-align:left; color:${sudah ? "#2E7D32" : "#C62828"};">${sudah ? "Sudah Mengumpulkan" : "Belum"}</td>`;
+          html += `<td style="text-align:left; font-weight:bold; color:${sudah ? "#2E7D32" : "#C62828"};">${sudah ? "&#10004;" : "&#10006;"}</td>`;
         });
         html += `</tr>`;
       });
@@ -1906,6 +1906,7 @@ let cropSourceImg = null;
         let x = margin;
         doc.setFillColor(187, 222, 251);
         doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.75);
         doc.setFont("helvetica", "bold");
         doc.setFontSize(10);
 
@@ -1939,6 +1940,8 @@ let cropSourceImg = null;
           doc.setFontSize(10);
         }
         let x = margin;
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.75);
         doc.setTextColor(0, 0, 0);
         doc.rect(x, y, noW, rowH, "S");
         doc.text(String(i + 1), x + 6, y + 16);
@@ -1954,9 +1957,25 @@ let cropSourceImg = null;
         } else {
           tugasUnik.forEach(nt => {
             const sudah = tugasKelas.some(t => t.namaSiswa === s.nama && t.namaTugas === nt);
-            doc.setTextColor(sudah ? 46 : 198, sudah ? 125 : 40, sudah ? 50 : 40);
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.75);
             doc.rect(x, y, taskW, rowH, "S");
-            doc.text(sudah ? "Sudah" : "Belum", x + 6, y + 16);
+
+            // Gambar vektor simbol ceklis hijau / silang merah di dalam sel PDF
+            const cx = x + 12;
+            const cy = y + 12;
+            doc.setLineWidth(1.8);
+            if (sudah) {
+              doc.setDrawColor(46, 125, 50);
+              doc.line(cx - 4, cy, cx - 1, cy + 4);
+              doc.line(cx - 1, cy + 4, cx + 6, cy - 4);
+            } else {
+              doc.setDrawColor(198, 40, 40);
+              doc.line(cx - 4, cy - 4, cx + 4, cy + 4);
+              doc.line(cx + 4, cy - 4, cx - 4, cy + 4);
+            }
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.75);
             x += taskW;
           });
         }
