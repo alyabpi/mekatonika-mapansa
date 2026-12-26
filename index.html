@@ -1189,11 +1189,11 @@ const firebaseConfig = {
         tableWrap.classList.remove("hidden");
         gridWrap.classList.add("hidden");
         let html = `<thead><tr><th style="width:48px;">No</th><th>Judul</th><th style="width:110px;">Aksi</th></tr></thead><tbody>`;
-        state.materi.forEach((m, i) => {
+state.materi.forEach((m, i) => {
           html += `
             <tr>
-              <td>${i + 1}</td>
-              <td style="cursor:pointer;" onclick="openPdfViewer('${m.id}')">📄 ${esc(m.judul)}</td>
+              <td style="text-align:center;">${i + 1}</td>
+              <td style="cursor:pointer;" onclick="openPdfViewer('${m.id}')">${esc(m.judul)}</td>
               <td class="aksi-cell">
                 <button class="btn-aksi-sm" onclick="openEditMateri('${m.id}')">Edit</button>
                 <button class="btn-aksi-sm" style="color:var(--danger);" onclick="deleteMateri('${m.id}')">Hapus</button>
